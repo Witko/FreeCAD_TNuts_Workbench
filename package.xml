@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>FreeCADT_TNuts_Workbench</name>
+  <description>Parametric modification of STL files: back panel flattening, hole filling, second STL grid attachment, and hole drilling with interactive Qt task panel.</description>
+  <version>1.0.0</version>
+  <date>2026-12-04</date>
+  <maintainer email="user@example.com">Witko</maintainer>
+  <license>LGPL-2.1-or-later</license>
+  <url type="repository" branch="main">https://github.com/witko/FreeCADT_TNuts_Workbench</url>
+  <icon>resources/icons/StlBackGrid.svg</icon>
+  <content>
+    <workbench>
+      <classname>TNutsWorkbench</classname>
+      <subdirectory>./</subdirectory>
+    </workbench>
+  </content>
+</package>

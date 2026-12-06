@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Back panel -->
+  <rect x="6" y="6" width="52" height="52" rx="4" fill="#34495e" stroke="#2c3e50" stroke-width="2"/>
+  <!-- Plane surface grid -->
+  <rect x="10" y="10" width="44" height="44" rx="2" fill="#7f8c8d" opacity="0.4"/>
+  <line x1="32" y1="10" x2="32" y2="54" stroke="#ecf0f1" stroke-width="1.5" stroke-dasharray="3,3"/>
+  <line x1="10" y1="32" x2="54" y2="32" stroke="#ecf0f1" stroke-width="1.5" stroke-dasharray="3,3"/>
+  
+  <!-- 2D Grid Mounts / STL attachments (T-nuts / circular bosses) -->
+  <circle cx="21" cy="21" r="8" fill="#e67e22" stroke="#d35400" stroke-width="1.5"/>
+  <circle cx="43" cy="21" r="8" fill="#e67e22" stroke="#d35400" stroke-width="1.5"/>
+  <circle cx="21" cy="43" r="8" fill="#e67e22" stroke="#d35400" stroke-width="1.5"/>
+  <circle cx="43" cy="43" r="8" fill="#e67e22" stroke="#d35400" stroke-width="1.5"/>
+
+  <!-- Center drilled holes -->
+  <circle cx="21" cy="21" r="3.5" fill="#2c3e50" stroke="#1a252f" stroke-width="1"/>
+  <circle cx="43" cy="21" r="3.5" fill="#2c3e50" stroke="#1a252f" stroke-width="1"/>
+  <circle cx="21" cy="43" r="3.5" fill="#2c3e50" stroke="#1a252f" stroke-width="1"/>
+  <circle cx="43" cy="43" r="3.5" fill="#2c3e50" stroke="#1a252f" stroke-width="1"/>
+</svg>
