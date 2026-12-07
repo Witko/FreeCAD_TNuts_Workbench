@@ -30,9 +30,7 @@ DEFAULT_INCLUDES = [
     "Init.py",
     "InitGui.py",
     "package.xml",
-    "CommandStlBackGrid.py",
-    "StlBackGridFeature.py",
-    "StlBackGridTaskPanel.py",
+    "freecad",
     "resources",
     "README.md",
 ]

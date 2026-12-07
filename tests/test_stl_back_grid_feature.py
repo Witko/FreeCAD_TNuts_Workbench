@@ -8,14 +8,20 @@ import MeshPart
 
 # Add project root to sys.path
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, PROJECT_ROOT)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+_fc_ns = os.path.join(PROJECT_ROOT, "freecad")
+if "freecad" in sys.modules and hasattr(sys.modules["freecad"], "__path__"):
+    if _fc_ns not in sys.modules["freecad"].__path__:
+        sys.modules["freecad"].__path__.insert(0, _fc_ns)
+for _mod_name in list(sys.modules):
+    if _mod_name == "freecad.tnuts_workbench" or _mod_name.startswith("freecad.tnuts_workbench."):
+        del sys.modules[_mod_name]
 
-import importlib
-for mod_name in ["StlBackGridFeature", "StlBackGridTaskPanel", "CommandStlBackGrid"]:
-    if mod_name in sys.modules:
-        importlib.reload(sys.modules[mod_name])
+import freecad.tnuts_workbench.core as sbg
+from freecad.tnuts_workbench.feature import back_grid as sbg_feature
 
-import StlBackGridFeature as sbg
+sbg.makeStlBackGridFeature = sbg_feature.makeStlBackGridFeature
 
 
 class TestStlBackGridFeature(unittest.TestCase):
@@ -369,13 +375,16 @@ class TestStlBackGridFeature(unittest.TestCase):
         self.assertTrue(feat.Shape.isValid())
         # Volume should be strictly less than original box volume because recess was cut
         self.assertLess(feat.Shape.Volume, box_obj.Shape.Volume)
-        # Complete oval footprint: area ~100.21 mm2 * 0.8mm depth = ~80.17 mm3 cut volume
-        self.assertAlmostEqual(box_obj.Shape.Volume - feat.Shape.Volume, 80.17, delta=1.5)
+        # Complete 20x10mm oval footprint: area ~178.54 mm2 * 0.8mm depth = ~142.83 mm3 cut volume
+        self.assertAlmostEqual(box_obj.Shape.Volume - feat.Shape.Volume, 142.83, delta=1.5)
         # Check that the bottom of the cut pocket is a single oval face with 4 edges (2 arcs, 2 straight lines)
         pocket_bottoms = [f for f in feat.Shape.Faces if abs(f.CenterOfMass.z - 9.2) < 0.05]
         self.assertEqual(len(pocket_bottoms), 1)
         self.assertEqual(len(pocket_bottoms[0].Edges), 4)
-        self.assertAlmostEqual(pocket_bottoms[0].Area, 100.21, delta=1.0)
+        self.assertAlmostEqual(pocket_bottoms[0].Area, 178.54, delta=1.0)
+        pbb = pocket_bottoms[0].BoundBox
+        self.assertAlmostEqual(pbb.XLength, 10.0, delta=0.05)
+        self.assertAlmostEqual(pbb.YLength, 20.0, delta=0.05)
 
     def test_15_drawn_body_part_design_support(self):
         # Test creating a PartDesign Body with an extruded pad
@@ -474,6 +483,107 @@ class TestStlBackGridFeature(unittest.TestCase):
             h_fused = sbg.fill_selected_recesses(h_sol, h_norm, h_center, [h_det])
             self.assertTrue(h_fused.isValid())
             self.assertGreater(h_fused.Volume, h_sol.Volume)
+
+    def test_16_custom_stl_cut_recess(self):
+        import tempfile
+        # Build a synthetic custom alignment guide STL with a 10x19.8mm flange at Z=[-0.2, 0.0],
+        # a narrower 4.8x14.6mm peg at Z=[0.0, 3.0], and a 2.7mm center screw hole.
+        r = 5.0
+        d = 4.9
+        arc1 = Part.Arc(FreeCAD.Vector(r, -d, 0), FreeCAD.Vector(0, -d - r, 0), FreeCAD.Vector(-r, -d, 0)).toShape()
+        line1 = Part.LineSegment(FreeCAD.Vector(-r, -d, 0), FreeCAD.Vector(-r, d, 0)).toShape()
+        arc2 = Part.Arc(FreeCAD.Vector(-r, d, 0), FreeCAD.Vector(0, d + r, 0), FreeCAD.Vector(r, d, 0)).toShape()
+        line2 = Part.LineSegment(FreeCAD.Vector(r, d, 0), FreeCAD.Vector(r, -d, 0)).toShape()
+        flange = Part.Face(Part.Wire([arc1, line1, arc2, line2])).extrude(FreeCAD.Vector(0, 0, 0.2))
+        flange.translate(FreeCAD.Vector(0, 0, -0.2))
+        peg = Part.makeBox(4.8, 14.6, 3.0, FreeCAD.Vector(-2.4, -7.3, 0.0))
+        hole = Part.makeCylinder(1.35, 4.0, FreeCAD.Vector(0, 0, -0.5))
+        guide_solid = flange.fuse(peg).cut(hole)
+
+        guide_mesh = MeshPart.meshFromShape(Shape=guide_solid, LinearDeflection=0.05)
+        with tempfile.NamedTemporaryFile(suffix=".stl", delete=False) as tf:
+            stl_path = tf.name
+        try:
+            guide_mesh.write(stl_path)
+
+            box_obj = self.doc.addObject("Part::Box", "BoxCustomRecess")
+            box_obj.Length = 60
+            box_obj.Width = 60
+            box_obj.Height = 10
+            self.doc.recompute()
+
+            feat = sbg.makeStlBackGridFeature(name="FeatCustomRecess", doc=self.doc, base_obj=box_obj, back_face="Face6")
+            feat.AttachmentStyle = "Cut Recess"
+            feat.GuideType = "Custom STL"
+            feat.SecondStlFile = stl_path
+            feat.RecessDepth = 0.8
+            feat.RecessClearance = 0.2
+            feat.Rows = 1
+            feat.Columns = 1
+            feat.DrillHoles = False
+            self.doc.recompute()
+
+            self.assertTrue(feat.Shape.isValid())
+            self.assertLess(feat.Shape.Volume, box_obj.Shape.Volume)
+            pocket_bottoms = [f for f in feat.Shape.Faces if abs(f.CenterOfMass.z - 9.2) < 0.05]
+            self.assertEqual(len(pocket_bottoms), 1)
+            pb = pocket_bottoms[0]
+            # Base flange is 10.0 x 19.8 mm; with 0.2mm clearance -> 10.4 x 20.2 mm
+            self.assertAlmostEqual(pb.BoundBox.XMax - pb.BoundBox.XMin, 10.4, delta=0.15)
+            self.assertAlmostEqual(pb.BoundBox.YMax - pb.BoundBox.YMin, 20.2, delta=0.15)
+        finally:
+            if os.path.exists(stl_path):
+                os.remove(stl_path)
+
+    def test_17_autofill_depth_detection_brep_and_mesh(self):
+        # Wide shallow blind recess: 16mm dia, 3mm deep on 50x50x10 box
+        box = Part.makeBox(50, 50, 10)
+        recess = Part.makeCylinder(8.0, 3.0, FreeCAD.Vector(25, 25, 7.0), FreeCAD.Vector(0, 0, 1))
+        brep_part = box.cut(recess)
+        normal = FreeCAD.Vector(0, 0, 1)
+        back_center = FreeCAD.Vector(25, 25, 10.0)
+
+        det_rim = sbg.detect_recess_or_hole(brep_part, FreeCAD.Vector(33, 25, 10.0), normal, back_center)
+        self.assertAlmostEqual(det_rim["diameter"], 16.0, places=1)
+        self.assertAlmostEqual(det_rim["depth"], 3.0, places=1)
+        self.assertFalse(det_rim.get("through", False))
+
+        det_wall = sbg.detect_recess_or_hole(brep_part, FreeCAD.Vector(33, 25, 8.5), normal, back_center)
+        self.assertAlmostEqual(det_wall["diameter"], 16.0, places=1)
+        self.assertAlmostEqual(det_wall["depth"], 3.0, places=1)
+        self.assertFalse(det_wall.get("through", False))
+
+        # Through hole: 10mm dia on 50x50x10 box
+        hole = Part.makeCylinder(5.0, 10.0, FreeCAD.Vector(25, 25, 0.0), FreeCAD.Vector(0, 0, 1))
+        brep_through = box.cut(hole)
+        det_through = sbg.detect_recess_or_hole(brep_through, FreeCAD.Vector(30, 25, 10.0), normal, back_center)
+        self.assertAlmostEqual(det_through["diameter"], 10.0, places=1)
+        self.assertAlmostEqual(det_through["depth"], 10.0, places=1)
+        self.assertTrue(det_through.get("through", False))
+
+        # Tessellated mesh rim click: 16mm dia, 3mm deep
+        m = MeshPart.meshFromShape(Shape=brep_part, LinearDeflection=0.1, AngularDeflection=0.5)
+        ms = Part.Shape()
+        ms.makeShapeFromMesh(m.Topology, 0.05)
+        det_mesh_rim = sbg.detect_recess_or_hole(ms, FreeCAD.Vector(33, 25, 10.0), normal, back_center)
+        self.assertAlmostEqual(det_mesh_rim["depth"], 3.0, delta=0.2)
+        self.assertFalse(det_mesh_rim.get("through", False))
+
+        # Auto fill_holes_on_face (depth=0.0) on blind recess must not protrude past Z=0
+        back_face = min(
+            [f for f in brep_part.Faces if abs(f.CenterOfMass.z - 10.0) < 1e-3],
+            key=lambda f: f.Area,
+            default=None,
+        )
+        # Find the back face with inner wire
+        back_faces = [
+            f for f in brep_part.Faces
+            if abs(f.CenterOfMass.z - 10.0) < 1e-3 and len(f.Wires) >= 2
+        ]
+        self.assertTrue(back_faces)
+        filled_auto = sbg.fill_holes_on_face(brep_part, back_faces[0], back_center, normal, depth=0.0)
+        self.assertAlmostEqual(filled_auto.BoundBox.ZMin, 0.0, places=3)
+        self.assertAlmostEqual(filled_auto.Volume, box.Volume, places=2)
 
 
 if __name__ in ("__main__", "test_stl_back_grid_feature"):

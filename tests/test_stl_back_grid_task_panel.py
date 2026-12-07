@@ -7,16 +7,19 @@ import Part
 import MeshPart
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, PROJECT_ROOT)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+_fc_ns = os.path.join(PROJECT_ROOT, "freecad")
+if "freecad" in sys.modules and hasattr(sys.modules["freecad"], "__path__"):
+    if _fc_ns not in sys.modules["freecad"].__path__:
+        sys.modules["freecad"].__path__.insert(0, _fc_ns)
+for _mod_name in list(sys.modules):
+    if _mod_name == "freecad.tnuts_workbench" or _mod_name.startswith("freecad.tnuts_workbench."):
+        del sys.modules[_mod_name]
 
-import importlib
-for mod_name in ["StlBackGridFeature", "StlBackGridTaskPanel", "CommandStlBackGrid", "InitGui"]:
-    if mod_name in sys.modules:
-        importlib.reload(sys.modules[mod_name])
-
-import StlBackGridFeature as sbg
-from StlBackGridTaskPanel import StlBackGridTaskPanel
-import CommandStlBackGrid
+from freecad.tnuts_workbench.feature import back_grid as sbg
+from freecad.tnuts_workbench.gui.task_panel import StlBackGridTaskPanel
+from freecad.tnuts_workbench.gui import command as CommandStlBackGrid
 import InitGui
 
 
@@ -600,6 +603,26 @@ class TestStlBackGridTaskPanel(unittest.TestCase):
 
         # Accept
         self.assertTrue(panel.accept())
+
+    def test_21_pick_buttons_click_signal_toggle(self):
+        """Verifies checkable pick buttons emit bool without TypeError on click()."""
+        feat = sbg.makeStlBackGridFeature(name="FeatBtnClick", doc=self.doc, base_obj=self.box, back_face="Face6")
+        panel = StlBackGridTaskPanel(feat, is_new=False)
+
+        panel.btn_pick_recess.click()
+        self.assertTrue(panel.picking_recess)
+        panel.btn_pick_recess.click()
+        self.assertFalse(panel.picking_recess)
+
+        panel.btn_pick_face.click()
+        self.assertTrue(panel.picking_face)
+        panel.btn_pick_face.click()
+        self.assertFalse(panel.picking_face)
+
+        panel.btn_pick_stl.click()
+        self.assertTrue(panel.picking_stl)
+        panel.btn_pick_stl.click()
+        self.assertFalse(panel.picking_stl)
 
 
 if __name__ in ("__main__", "test_stl_back_grid_task_panel"):

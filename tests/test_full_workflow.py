@@ -5,9 +5,19 @@ import FreeCADGui as Gui
 import Part
 import Mesh
 import MeshPart
-import CommandStlBackGrid
-import StlBackGridFeature as sbg
-from StlBackGridTaskPanel import StlBackGridTaskPanel
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+_fc_ns = os.path.join(PROJECT_ROOT, "freecad")
+if "freecad" in sys.modules and hasattr(sys.modules["freecad"], "__path__"):
+    if _fc_ns not in sys.modules["freecad"].__path__:
+        sys.modules["freecad"].__path__.insert(0, _fc_ns)
+for _mod_name in list(sys.modules):
+    if _mod_name == "freecad.tnuts_workbench" or _mod_name.startswith("freecad.tnuts_workbench."):
+        del sys.modules[_mod_name]
+
+from freecad.tnuts_workbench.gui import command as CommandStlBackGrid
+from freecad.tnuts_workbench.gui.task_panel import StlBackGridTaskPanel
 
 mesh_path = "/tmp/test_workflow_mesh.stl"
 if not os.path.exists(mesh_path):

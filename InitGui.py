@@ -6,18 +6,14 @@ import FreeCADGui as Gui
 class TNutsWorkbench(Gui.Workbench):
     """FreeCAD T-Nuts & Parametric STL Back Grid Workbench."""
 
-    import os
-    import CommandStlBackGrid
-
-    _wb_dir = os.path.dirname(CommandStlBackGrid.__file__)
-    Icon = os.path.join(_wb_dir, "resources", "icons", "StlBackGrid.svg")
+    from freecad.tnuts_workbench.core.utils import ICON_PATH as Icon
 
     MenuText = "T-Nuts / STL Back Grid"
     ToolTip = "Parametrically modify STL back panels with 2D grid attachments and holes"
 
     def Initialize(self):
-        import CommandStlBackGrid
-        CommandStlBackGrid.registerCommand()
+        from freecad.tnuts_workbench.gui import command
+        command.registerCommand()
 
         self.appendToolbar("STL Back Grid", ["StlBackGrid_Create"])
         self.appendMenu("STL Back Grid", ["StlBackGrid_Create"])
